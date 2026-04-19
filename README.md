@@ -212,17 +212,3 @@ realtime-voicebot/
 ├── .gitignore
 └── README.md
 ```
-
----
-
-## 🔒 Security Notes
-
-- **Never commit your `.env` file.** It is listed in `.gitignore`.
-- The `.env.example` file is safe to commit — it contains no real credentials.
-- CORS is currently set to `allow_origins=["*"]`. Restrict this in production.
-
----
-
-## 📝 License
-
-MIT License. See [LICENSE](LICENSE) for details.
