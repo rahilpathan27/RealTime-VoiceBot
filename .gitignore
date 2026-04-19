@@ -1,0 +1,53 @@
+# Environment & secrets
+.env
+*.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+*.egg
+*.egg-info/
+dist/
+build/
+.eggs/
+*.whl
+.venv/
+venv/
+env/
+ENV/
+
+# FastText model (large binary — download separately)
+*.bin
+
+# HuggingFace model cache
+.cache/
+~/.cache/huggingface/
+
+# PyTorch / model checkpoints
+*.pt
+*.pth
+*.ckpt
+
+# Audio temp files
+*.wav
+*.webm
+*.mp3
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Logs
+*.log
+logs/

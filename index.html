@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Multilingual Voice Assistant</title>
+  <style>
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: linear-gradient(to right, #f8f8f8, #e0f7fa);
+      margin: 0;
+      padding: 0;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      min-height: 100vh;
+    }
+    .container {
+      max-width: 800px;
+      margin-top: 40px;
+      background-color: #ffffff;
+      border-radius: 12px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
+      padding: 24px;
+      width: 95%;
+    }
+    h1 {
+      text-align: center;
+      color: #00796B;
+      margin-bottom: 20px;
+    }
+    #status {
+      text-align: center;
+      margin-bottom: 16px;
+      font-size: 1.1em;
+      font-weight: bold;
+      color: #333;
+    }
+    #chatBox {
+      max-height: 600px;
+      overflow-y: auto;
+      padding-right: 10px;
+    }
+    .message {
+      margin: 12px 0;
+      padding: 14px 18px;
+      border-radius: 20px;
+      display: inline-block;
+      max-width: 80%;
+      font-size: 1em;
+      line-height: 1.4;
+      word-wrap: break-word;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+    }
+    .user {
+      background-color: #C8E6C9;
+      align-self: flex-end;
+      margin-left: auto;
+      text-align: right;
+    }
+    .bot {
+      background-color: #FFECB3;
+      align-self: flex-start;
+      margin-right: auto;
+      text-align: left;
+    }
+    #recordBtn {
+      display: block;
+      margin: 20px auto 0;
+      padding: 12px 24px;
+      background-color: #00796B;
+      color: white;
+      font-size: 16px;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    #recordBtn.recording {
+      background-color: #d32f2f;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🎙️ Multilingual Voice Assistant</h1>
+    <div id="status">🟢 Waiting to connect...</div>
+    <div id="chatBox"></div>
+    <button id="recordBtn">🎤 Start Speaking</button>
+  </div>
+
+  <script>
+    const chatBox = document.getElementById("chatBox");
+    const status = document.getElementById("status");
+    const recordBtn = document.getElementById("recordBtn");
+    const ws = new WebSocket("ws://localhost:8000/ws/audio");
+
+    let mediaRecorder;
+    let chunks = [];
+    let recording = false;
+
+    const audioQueue = [];
+    let isPlaying = false;
+
+    function queueAudioPlayback(audioBlob) {
+      audioQueue.push(audioBlob);
+      if (!isPlaying) playNextAudio();
+    }
+
+    function playNextAudio() {
+      if (audioQueue.length === 0) {
+        isPlaying = false;
+        status.textContent = "🟢 Ready to record";
+        return;
+      }
+
+      isPlaying = true;
+      const nextBlob = audioQueue.shift();
+      const audioUrl = URL.createObjectURL(nextBlob);
+      const audio = new Audio(audioUrl);
+
+      audio.onended = () => {
+        playNextAudio();
+      };
+
+      audio.play();
+    }
+
+    ws.onopen = () => {
+      status.textContent = "🟢 Ready to record";
+    };
+
+    ws.onmessage = async (event) => {
+      const data = JSON.parse(event.data);
+      if (data.status === "transcribed") {
+        addMessage(data.transcript, "user");
+        status.textContent = "🤖 Generating response...";
+      } else if (data.status === "response") {
+        addMessage(data.text, "bot");
+        status.textContent = "🔊 Speaking...";
+        const audioBytes = new Uint8Array(data.audio.match(/.{1,2}/g).map(b => parseInt(b, 16)));
+        const audioBlob = new Blob([audioBytes], { type: "audio/wav" });
+        queueAudioPlayback(audioBlob);
+      }
+    };
+
+    recordBtn.onclick = () => {
+      if (!recording) {
+        startRecording();
+      } else {
+        stopRecording();
+      }
+    };
+
+    function addMessage(text, type) {
+      const div = document.createElement("div");
+      div.className = `message ${type}`;
+      div.textContent = text;
+      chatBox.appendChild(div);
+      chatBox.scrollTop = chatBox.scrollHeight;
+    }
+
+    function startRecording() {
+      navigator.mediaDevices.getUserMedia({ audio: true }).then(stream => {
+        mediaRecorder = new MediaRecorder(stream, { mimeType: "audio/webm;codecs=opus" });
+        chunks = [];
+        mediaRecorder.ondataavailable = e => {
+          if (e.data.size > 0) chunks.push(e.data);
+        };
+        mediaRecorder.onstop = () => {
+          const blob = new Blob(chunks, { type: "audio/webm" });
+          const reader = new FileReader();
+          reader.onloadend = () => {
+            ws.send(reader.result);
+            status.textContent = "⏳ Processing speech...";
+            console.log("[CLIENT] ✅ Sent audio for ASR & response");
+          };
+          reader.readAsArrayBuffer(blob);
+        };
+        mediaRecorder.start();
+        recording = true;
+        recordBtn.classList.add("recording");
+        recordBtn.textContent = "⏹ Stop";
+        status.textContent = "🎙️ Recording...";
+      }).catch(err => {
+        status.textContent = "🚫 Microphone error.";
+        alert("Microphone permission denied.");
+      });
+    }
+
+    function stopRecording() {
+      if (mediaRecorder && recording) {
+        mediaRecorder.stop();
+        recording = false;
+        recordBtn.classList.remove("recording");
+        recordBtn.textContent = "🎤 Start Speaking";
+      }
+    }
+  </script>
+</body>
+</html>
